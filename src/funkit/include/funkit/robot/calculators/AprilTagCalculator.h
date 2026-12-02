@@ -13,6 +13,7 @@
 
 #include "funkit/math/calculator.h"
 #include "funkit/robot/swerve/odometry/swerve_pose.h"
+#include "funkit/wpilib/TimeSyncServer.h"
 #include "pdcsu_units.h"
 #include "util/math/uvec.h"
 
@@ -34,6 +35,7 @@ struct ATCalculatorInput {
 
   bool use_synced_capture = false;
   pdcsu::units::second_t synced_capture_delay{0};
+  bool use_udp = true;
 };
 
 struct TagObservation {
@@ -58,6 +60,7 @@ struct AprilTagCameraTiming {
   double synced_latency_ms = -1.0;
   double sync_rtt_ms = -1.0;
   bool used_synced = false;
+  bool used_udp = false;
 };
 
 struct ATCalculatorOutput {
@@ -113,7 +116,9 @@ struct TagFrameQueue {
   std::mutex mutex;
   std::vector<TagFrame> pending;
   std::vector<TagFrame> draining;
+  std::vector<funkit::wpilib::UdpVisionFrame> udp_draining;
   pdcsu::units::second_t last_arrival{0};
+  pdcsu::units::second_t last_udp_arrival{-10.0};
 };
 
 struct ATCalculatorConstants {

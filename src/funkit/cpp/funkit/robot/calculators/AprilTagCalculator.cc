@@ -196,6 +196,21 @@ ATCalculatorOutput AprilTagCalculator::calculate(ATCalculatorInput input) {
       std::lock_guard<std::mutex> lock(queue.mutex);
       std::swap(queue.pending, queue.draining);
     }
+    funkit::wpilib::TimeSyncServer::DrainVisionFrames(
+        config.camera_id, queue.udp_draining);
+    if (input.use_udp && !queue.udp_draining.empty()) {
+      queue.last_udp_arrival = queue.udp_draining.back().arrival;
+    }
+
+    // Use UDP when enabled and fresh; automatically fall back to NT4 if UDP is absent (>250 ms).
+    const bool using_udp =
+        input.use_udp && (now - queue.last_udp_arrival < 250_ms_);
+    if (using_udp) {
+      queue.draining.clear();
+      for (auto& uf : queue.udp_draining) {
+        queue.draining.push_back({uf.arrival, std::move(uf.result)});
+      }
+    }
     if (!queue.draining.empty()) {
       queue.last_arrival = queue.draining.back().arrival;
     }
@@ -206,7 +221,11 @@ ATCalculatorOutput AprilTagCalculator::calculate(ATCalculatorInput input) {
       fudge = input.fudge_latency.at(config.camera_id);
     }
 
-    const double sync_rtt_ms = queue.sync_rtt.Get();
+    double sync_rtt_ms = queue.sync_rtt.Get();
+    if (using_udp && !queue.udp_draining.empty() &&
+        queue.udp_draining.back().sync_rtt_ms > 0.0) {
+      sync_rtt_ms = queue.udp_draining.back().sync_rtt_ms;
+    }
     const bool sync_ok = sync_rtt_ms > 0.0 && sync_rtt_ms < 50.0;
 
     for (const TagFrame& frame : queue.draining) {
@@ -233,6 +252,7 @@ ATCalculatorOutput AprilTagCalculator::calculate(ATCalculatorInput input) {
       timing.synced_latency_ms = synced_latency_ms;
       timing.sync_rtt_ms = sync_rtt_ms;
       timing.used_synced = used_synced;
+      timing.used_udp = using_udp;
       if (now - capture_time > 200_ms_) { continue; }
 
       output.new_frames++;

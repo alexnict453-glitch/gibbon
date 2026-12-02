@@ -171,6 +171,7 @@ private:
     std::string synced_latency_ms;
     std::string sync_rtt_ms;
     std::string used_synced;
+    std::string used_udp;
   };
 
   DrivetrainReadings ReadFromHardware() override;

@@ -98,6 +98,7 @@ DrivetrainSubsystem::DrivetrainSubsystem(DrivetrainConfigs configs)
   RegisterPreference("april_tags/prioritized_tag_variance_scale", 0.4);
   RegisterPreference("april_tags/use_synced_capture", false);
   RegisterPreference("april_tags/synced_capture_delay", pdcsu::units::ms_t{0});
+  RegisterPreference("april_tags/use_udp", true);
   for (const auto& config : configs.april_camera_configs) {
     fudge_latency_keys_[config.camera_id] =
         "april_tags/fudge_latency" + std::to_string(config.camera_id);
@@ -175,6 +176,7 @@ DrivetrainSubsystem::DrivetrainSubsystem(DrivetrainConfigs configs)
         .synced_latency_ms = base + "synced_latency_ms",
         .sync_rtt_ms = base + "sync_rtt_ms",
         .used_synced = base + "used_synced",
+        .used_udp = base + "used_udp",
     };
   }
   if (configs.turret_camera_config.has_value()) {
@@ -189,6 +191,7 @@ DrivetrainSubsystem::DrivetrainSubsystem(DrivetrainConfigs configs)
         .synced_latency_ms = base + "synced_latency_ms",
         .sync_rtt_ms = base + "sync_rtt_ms",
         .used_synced = base + "used_synced",
+        .used_udp = base + "used_udp",
     };
   }
 
@@ -623,7 +626,8 @@ DrivetrainReadings DrivetrainSubsystem::ReadFromHardware() {
           prioritzed_variance_scale, bearing_correction_at_,
           GetPreferenceValue_bool("april_tags/use_synced_capture"),
           GetPreferenceValue_unit_type<pdcsu::units::ms_t>(
-              "april_tags/synced_capture_delay")});
+              "april_tags/synced_capture_delay"),
+          GetPreferenceValue_bool("april_tags/use_udp")});
 
   if (tag_pos.camera_disconnect && !previous_camera_disconnect) {
     Error("Camera disconnect");
@@ -676,6 +680,7 @@ DrivetrainReadings DrivetrainSubsystem::ReadFromHardware() {
     Graph(keys->second.synced_latency_ms, timing.synced_latency_ms);
     Graph(keys->second.sync_rtt_ms, timing.sync_rtt_ms);
     Graph(keys->second.used_synced, timing.used_synced ? 1.0 : 0.0);
+    Graph(keys->second.used_udp, timing.used_udp ? 1.0 : 0.0);
   }
   if (!cached_use_ekf_ && tag_pos.bearing_from_tags_valid &&
       velocity.magnitude() < 2_fps_) {
